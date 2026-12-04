@@ -1,0 +1,30 @@
+name: Copiar modelo de voz
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Bajar el modelo desde Hugging Face
+        run: |
+          mkdir modelo && cd modelo
+          base=https://huggingface.co/ResembleAI/chatterbox/resolve/main
+          for f in ve.pt t3_mtl23ls_v2.safetensors s3gen.pt grapheme_mtl_merged_expanded_v1.json conds.pt Cangjie5_TC.json mtl_tokenizer.json; do
+            curl -fL --retry 5 -o "$f" "$base/$f"
+          done
+          split -b 1500M -d t3_mtl23ls_v2.safetensors t3_mtl23ls_v2.safetensors.part
+          rm t3_mtl23ls_v2.safetensors
+          sha256sum * > SHA256SUMS.txt
+          ls -la
+
+      - name: Publicarlo como release del repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete modelo-voz --repo "$GITHUB_REPOSITORY" --yes || true
+          gh release create modelo-voz modelo/* --repo "$GITHUB_REPOSITORY" --title "Modelo de voz" --notes "Copia de ResembleAI/chatterbox (licencia MIT)"
